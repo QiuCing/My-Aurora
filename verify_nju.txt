@@ -1,0 +1,250 @@
+=== Slide 1 (标题幻灯片) ===
+基于Aurora全球大模型与局地XGBoost残差修正的高分辨率气象预报系统
+中期进展汇报
+汇报人：邱洺    指导教师：雷荔傈    2026年5月
+
+=== Slide 2 (目录) ===
+01.
+研究背景与目标
+02.
+GPU平台部署与显存优化
+03.
+标准化操作流程 (SOP)
+04.
+局地XGBoost残差修正模型
+05.
+实验结果与分析
+06.
+核心发现与物理机制
+07.
+下一步计划与展望
+目录
+CONTENTS
+
+=== Slide 3 (节标题) ===
+01
+研究背景与目标
+Background & Objectives
+
+=== Slide 4 (空白) ===
+研究背景与目标
+4
+Aurora全球大气模型
+微软发布的高分辨率(0.1°)AI大气预报模型
+以HRES再分析场为输入，推理全球气象预报场
+计算开销大，单次推理需高性能GPU支持
+对局地微气象特征缺乏针对性建模能力
+核心研究目标
+目标一：流程标准化
+GPU平台10分钟内完成0.1°HRES背景场推理
+目标二：局地残差修正
+Aurora背景场 + XGBoost学习局地偏差
+输出高分辨率局地气温预报
+两阶段技术架构
+阶段一：大模型物理背景场
+Aurora + HRES → 全球0.1°背景场
+阶段二：局地模型残差修正
+XGBoost学习 残差(Truth-Aurora)
+→ 高分辨率局地预报
+前期验证 (本地CPU)
+[OK] 0.1° HRES模型本地CPU跑通，单次推理约1.5h
+[OK] 0.25° ERA5模型本地CPU跑通，单次推理约0.5h
+[OK] Aurora以HRES为再分析场时能得出合理预测场
+[目标] 迁移至GPU算力平台(OpenBayes)，推理时间压缩至10分钟以内
+
+=== Slide 5 (节标题) ===
+02
+GPU平台部署与显存优化
+GPU Deployment & Memory Optimization
+
+=== Slide 6 (空白) ===
+GPU平台部署：三大显存与精度障碍
+6
+障碍一：Float32 显存溢出(OOM)
+默认float32精度加载0.1°模型
+显存瞬间占满，程序崩溃
+torch.OutOfMemoryError
+Tried to allocate 3.09 GiB
+on 32GB GPU
+障碍二：BFloat16 舍入死锁
+模型与数据全量转bfloat16
+经度359.9被浮点误差舍入为360.0
+ValueError:
+Longitudes must be in [0, 360)
+障碍三：混合精度类型冲突
+数据bfloat16 + 经纬度float32
+触发Aurora库类型断言错误
+AssertionError:
+Latitude num. unstable
+torch.bfloat16
+[!] 最终结论
+经过多轮代码优化，0.1° HRES模型物理显存下限无法压缩至32GB以下
+>> 必须依托48GB及以上显存实例才可稳定推理
+>> 后续所有实验迁移至48GB显存/60GB内存GPU实例
+优化依据：PyTorch CUDA Optimization (expandable_segments, PYTORCH_CUDA_ALLOC_CONF)
+
+=== Slide 7 (节标题) ===
+03
+标准化操作流程 (SOP)
+Standard Operating Procedure
+
+=== Slide 8 (空白) ===
+标准化五步操作流程
+8
+1
+环境配置
+pip install aurora/torch
+xarray/cdsapi等
+安装到my_env目录
+2
+数据下载
+HRES 0.1°数据(RDA)
+Aurora模型权重(HF)
+ERA5-land真值(CDS)
+3
+背景场生成
+Aurora模型推理
+Regrid至0.1°网格
+截取仙林121个格点
+4
+数据提纯
+NetCDF解压转CSV
+温度K→摄氏度
+时空对齐与合并
+5
+XGBoost训练
+特征工程+残差学习
+模型参数保存JSON
+支持增量训练
+数据绑定规范
+input0: aurora-0.1-finetuned.ckpt + aurora-0.1-static.pickle
+input1: 原始HRES GRIB (surf_*.grib / atmos_*.grib)
+home: 背景场输出 + 真实场绑定
+训练集: 2022-08 整月 | 测试集: 2023-08-01~10
+环境: pip install -t /openbayes/home/my_env ...
+性能指标
+硬件: 48GB 显存 + 60GB 内存 GPU实例
+推理时间: < 10分钟 (达成目标)
+背景场范围: 仙林校区 11×11 = 121格点
+运行头部添加:
+sys.path.insert(0, '/openbayes/home/my_env')
+os.environ['PYTORCH_CUDA_ALLOC_CONF'] = 'expandable_segments:True'
+
+=== Slide 9 (节标题) ===
+04
+局地XGBoost残差修正模型
+Local XGBoost Residual Correction
+
+=== Slide 10 (空白) ===
+局地轻量模型：XGBoost残差修正
+10
+模型架构与特征设计
+预测目标: Y = Truth_t2m - Aurora_t2m (残差学习)
+输入特征(6维):
+aurora_t2m_c — 背景场2m温度 (40.7%)
+aurora_v10, u10 — 风场分量 (合计40.3%)
+aurora_ws10 — 合成风速 (11.7%)
+lat, lon — 空间坐标 (合计7.3%)
+超参数: n_estimators=800, lr=0.05, max_depth=6
+Incremental Training策略
+核心：使用xgb_model参数在原树结构上继续生长
+避免每次从头训练，只需极低成本的在线微调
+设置 DO_INCREMENTAL_TRAIN=True 即启用增量模式
+业务价值:
+系统具备持续进化能力（静态→滚动进化）
+每日新实况后逐步吸收新气候态记忆
+已实现: 自动保存/断点续训/全量订正导出
+数据处理流程
+真值: ERA5-land 2m温度 (受限于实地数据获取)
+格式: NetCDF(ZIP压缩包) → 解压 → 裁剪 → CSV
+范围: 32.6N-31.5N, 118.4W-119.5E
+对齐: pd.merge(aurora, era5, on=[time,lat,lon])
+数据扩充
+仅需修改文件名 + DO_INCREMENTAL_TRAIN=True
+更大数据量 → 更高模型泛化上限
+后续：接入>3年数据涵盖不同气候态
+架构已验证有效，瓶颈是长时序数据获取
+
+=== Slide 11 (节标题) ===
+05
+实验结果与分析
+Experimental Results & Analysis
+
+=== Slide 12 (空白) ===
+单月训练与跨年盲测对比
+12
+训练集 (2022-08, 同气候态)
+同气候态下，误差压缩至1°C以内的极高上限
+跨年盲测 (2023-08, 独立气候态)
+RMSE不降反升！极端月→正常年→矫枉过正
+XGBoost 特征重要性排名
+[关键发现] 风场分量(v10+ws10+u10)合计占~52%重要性 — 印证微气象中，风速风向对局地热量平流和温度分布起决定性修正作用。基础温度t2m_c占40.7%，空间坐标仅占7.3%，表明局地微气象过程比纯粹地理位置更能解释温度偏差。
+
+=== Slide 13 (节标题) ===
+06
+核心发现与物理机制
+Key Findings & Physical Mechanisms
+
+=== Slide 14 (空白) ===
+三大核心发现
+14
+发现一：单气候态训练偏移
+现象:
+2022-08(极端高温月)训练→2023-08(正常)盲测
+→ RMSE不降反升 (+13.7%)
+机制:
+Aurora对极端天气存在低估倾向
+XGBoost死记'8月必须上调温度'
+→正常年应用→矫枉过正
+启示: 局地模型须吸收多气候态特征
+发现二：Residual Learning物理意义
+核心思路:
+预测残差Δ=Truth-Aurora，而非绝对温度
+物理意义:
+大模型(Aurora)负责宏观环流背景
+→承担气候平均态的模拟
+局地模型(XGBoost)专注纠正小尺度
+地形扰动和局地平流偏差
+→面对不同天气形势均能合理微调
+发现三：Pooled Data验证成功
+实验结果:
+2022(极端)+2023(正常)数据混合训练
+→RMSE断崖式下降
+结论:
+XGBoost算法及特征工程极其有效
+(合成风速特征引入尤为关键)
+架构上限极高，唯一瓶颈是
+长时序多样性气象数据获取
+Incremental Training: 持续进化能力
+
+=== Slide 15 (节标题) ===
+07
+下一步计划与展望
+Next Steps & Future Work
+
+=== Slide 16 (空白) ===
+下一步计划
+16
+短期 (1-2月)
+获取更多年份HRES+ERA5-land数据(≥3年)
+涵盖不同气候态: 冷年/暖年/正常年
+完成多气候态Pooled Data全面训练
+验证XGBoost不同季节泛化能力
+中期 (3-6月)
+建立全流程自动化Pipeline
+接入实时HRES预报→实时滚动预报
+尝试RF/LightGBM/简单NN等多种ML
+探索模型ensemble策略提升稳定性
+长期 (6-12月)
+获取仙林校区实地观测数据(替代ERA5真值)
+引入更多特征: 土壤湿度/辐射/边界层高度
+Incremental Training业务化部署
+多站点联合建模
+撰写学术论文总结方法论与实证
+[核心方向] 多气候态数据积累 → 模型泛化上限提升 → 业务化实时预报    |    当前进度：数据积累+算法验证 (~70%)
+
+=== Slide 17 (末尾幻灯片) ===
+感谢各位老师！
+敬请批评指正
+南京大学  大气科学学院    邱洺    2026年5月
+

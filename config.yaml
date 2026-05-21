@@ -1,0 +1,56 @@
+# Aurora 局地气象订正系统 — 配置文件
+# ========================================
+# 使用方法: python aurora_cli.py pipeline --config config.yaml
+# 或单独运行各模块时参考此配置
+
+# ── 全局设置 ──
+global:
+  device: auto           # auto / cpu / cuda
+  output_root: ./output  # 输出根目录
+  log_level: INFO        # DEBUG / INFO / WARNING / ERROR
+
+# ── 数据下载 ──
+download:
+  source: era5-land      # era5 / era5-land / hres
+  year: 2023
+  month: 8
+  variable: 2m_temperature
+  area: [32.6, 118.4, 31.5, 119.5]  # 南京仙林校区区域 [N, W, S, E]
+  output_dir: ./data/raw/
+
+# ── Aurora 模型推理 ──
+infer:
+  model: aurora-small    # aurora-small / aurora-standard / aurora-12h
+  input: ./data/raw/     # 输入 NetCDF 目录
+  output: ./pred_output/ # 预测结果输出目录
+
+# ── 数据提纯 (NetCDF → CSV) ──
+process:
+  input: ./pred_output/  # NetCDF 输入目录
+  output: ./csv_output/  # CSV 输出目录
+
+# ── XGBoost 局地残差订正 ──
+correct:
+  aurora: ./csv_output/aurora_features.csv
+  truth: ./data/era5_land_truth.csv
+  output: ./corrected_output.csv
+  model_path: ./xgb_correction_model.json
+  n_estimators: 800
+  learning_rate: 0.05
+  max_depth: 6
+  incremental: false     # 是否启用增量训练
+
+# ── 评估与可视化 ──
+evaluate:
+  pred: ./corrected_output.csv
+  truth: ./data/era5_land_truth.csv
+  output: ./evaluation_output/
+
+# ── 极端降水预测 (Attempt 模块) ──
+extreme_precip:
+  train_data_dir: ./Attempt/train/
+  test_data_dir: ./Attempt/test/
+  threshold: 10.0        # 极端降水阈值 (mm)
+  obs_var: s2s_obs
+  tp_var: tp
+  output: ./extreme_precip_output/

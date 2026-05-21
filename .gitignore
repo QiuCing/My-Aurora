@@ -1,0 +1,67 @@
+# 大型数据文件
+*.nc
+*.grib
+*.idx
+*.csv
+*.xlsx
+*.xls
+*.zip
+*.rar
+*.7z
+*.tar
+*.gz
+*.bz2
+*.h5
+*.hdf5
+*.ckpt
+*.pth
+*.pt
+*.safetensors
+*.bin
+*.pickle
+*.pkl
+
+# 大型数据目录
+input/
+Attempt/atmos_var/
+Attempt/surf_var/
+Attempt/surf_var_pre/
+Attempt/static_var/
+
+# 媒体文件
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.mp4
+*.avi
+*.mov
+*.pdf
+
+# 开发环境
+node_modules/
+venv/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 临时文件
+*.tmp
+*.temp
+*.log
+
+# Claude 本地设置
+.claude/
+
+# 子项目 (独立仓库)
+weapp/
