@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.build/
+build/
+*.exe
+*.o
+*.obj
+.env
+.env.*
+.venv/
+.idea/
+.vscode/
+*.zip
+*.pth
+*.pt
+*.nc
+*.parquet

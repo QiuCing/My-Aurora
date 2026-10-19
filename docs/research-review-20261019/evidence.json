@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "compiled_date": "2026-10-19",
+  "authorship_notice": "整理稿由AI辅助，作者贡献尚需逐项确认",
+  "this_review": {
+    "kind": "local_read_only_summary_status_and_sha256_review",
+    "scientific_analysis_rerun": false,
+    "training_or_simulation_rerun": false,
+    "online_service_retested": false,
+    "checks_against_saved_hashes": 58,
+    "matching": 58,
+    "missing_or_mismatching": 0,
+    "scope": "选定来源、协议、代码、划分文件、PMF成功回执产物及LNQ工作簿；不包括全盘文件或全部CT图",
+    "meaning": "哈希一致确认选定版本未变，不证明数据真实、个人作者身份或科学验证完成"
+  },
+  "claim": {
+    "id": "aurora",
+    "card": "README.md",
+    "source_id": "local:aurora/archive-verification-20261008",
+    "source_sha256": "f1c61ec18d89fd8f1230a5361a7a430ebcbd1659b5814ae606785520b367f31b",
+    "historical_analysis_date": "2026-10-08",
+    "contribution": "项目管线与材料有合作/AI辅助，个人实现范围待确认；Aurora模型及权重为Microsoft第三方成果",
+    "status": "historical_saved_prediction_metric_recalculation",
+    "metrics": {
+      "holdout_year": 2025,
+      "spatiotemporal_points": 772340,
+      "aurora_rmse_c": 3.1723395227204985,
+      "xgboost_rmse_c": 1.6308268029886348
+    },
+    "reference": "ERA5-Land再分析",
+    "limits": [
+      "归档回执未重新运行基础模型",
+      "采样间距不等于物理分辨率",
+      "非校园现场传感器验证",
+      "HRES全年及LoRA增益未独立验证"
+    ],
+    "campus_in_situ_validation_completed": false
+  }
+}
